@@ -1,0 +1,27 @@
+# ─── Secrets (NEVER commit) ───────────────────────────────
+.env
+*.env
+!.env.example
+
+# ─── Python ───────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+.pytest_cache/
+
+# ─── Runtime data / generated ─────────────────────────────
+calls.db
+calls.db-shm
+calls.db-wal
+*.sqlite3
+chroma_db/
+transcripts/
+
+# ─── OS / editor ──────────────────────────────────────────
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

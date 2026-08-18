@@ -1,0 +1,42 @@
+services:
+  ai-calling-agent:
+    build: .
+    container_name: ai-calling-agent
+    restart: unless-stopped
+    ports:
+      - "5050:5050"
+    env_file:
+      - .env
+    environment:
+      # IMPORTANT: inside Docker the app reaches Postgres by the service name "db",
+      # NOT localhost. This overrides DB_HOST from .env.
+      DB_HOST: db
+      DB_PORT: "5432"
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      # Persist ChromaDB + transcripts across container rebuilds
+      - chroma_data:/app/chroma_db
+      - transcripts_data:/app/transcripts
+
+  db:
+    image: postgres:16
+    container_name: ai-calling-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-shopify_data}
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres} -d ${DB_NAME:-shopify_data}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pg_data:
+  chroma_data:
+  transcripts_data:

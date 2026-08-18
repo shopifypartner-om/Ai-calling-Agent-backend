@@ -1,0 +1,15 @@
+FROM dpage/pgadmin4:latest
+
+# Default login credentials (can be overridden using environment variables)
+ENV PGADMIN_DEFAULT_EMAIL=singh.shivam1@orangemantra.in
+ENV PGADMIN_DEFAULT_PASSWORD=admin123
+
+# Optional: Disable enhanced cookie protection (useful behind reverse proxies)
+ENV PGADMIN_CONFIG_ENHANCED_COOKIE_PROTECTION=False
+
+# Optional: Listen on port 80 inside the container
+ENV PGADMIN_LISTEN_PORT=3003
+
+EXPOSE 3003
+
+CMD ["/entrypoint.sh"]

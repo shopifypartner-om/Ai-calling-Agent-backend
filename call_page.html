@@ -1,0 +1,825 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Call Launcher</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg: #0f1424;
+        --bg-2: #111b33;
+        --panel: #151d34;
+        --accent: #27e2a4;
+        --accent-2: #00b2ff;
+        --text: #e7edf7;
+        --muted: #9bb0cc;
+        --error: #ff6b6b;
+      }
+
+      * { box-sizing: border-box; }
+
+      body {
+        margin: 0;
+        font-family: "Space Grotesk", system-ui, -apple-system, sans-serif;
+        color: var(--text);
+        background: radial-gradient(1200px 600px at 20% -10%, #1b2b4a 0%, transparent 60%),
+          radial-gradient(900px 500px at 90% 10%, #1a3b2f 0%, transparent 55%),
+          linear-gradient(180deg, var(--bg) 0%, var(--bg-2) 100%);
+        min-height: 100vh;
+        padding: 24px;
+      }
+
+      .wrap {
+        width: min(1120px, 96vw);
+        margin: 0 auto;
+        display: grid;
+        gap: 22px;
+      }
+
+      .card {
+        width: 100%;
+        background: linear-gradient(180deg, rgba(21, 29, 52, 0.98), rgba(10, 16, 33, 0.98));
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 18px;
+        padding: 28px;
+        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
+      }
+
+      /* ── Abandoned checkouts table ── */
+      .toolbar { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+      .btn {
+        border: none; border-radius: 12px; padding: 12px 18px; font-weight: 700;
+        cursor: pointer; font-family: inherit; font-size: 14px;
+        background: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%);
+        color: #0b1424;
+      }
+      .btn.secondary { background: #223056; color: var(--text); }
+      .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+      .tbl-wrap { overflow-x: auto; border-radius: 12px; border: 1px solid rgba(255,255,255,0.08); }
+      table { width: 100%; border-collapse: collapse; font-size: 14px; }
+      th, td { padding: 11px 14px; text-align: left; white-space: nowrap; }
+      thead th { background: #0f1730; color: var(--muted); font-weight: 600; position: sticky; top: 0; }
+      tbody tr { border-top: 1px solid rgba(255,255,255,0.06); }
+      tbody tr:hover { background: rgba(255,255,255,0.03); }
+      .pill { padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+      .pill.pending { background: #33405e; color: #b9c6e0; }
+      .pill.queued  { background: #3a3357; color: #d3c4ff; }
+      .pill.calling { background: #143a4a; color: #58d5ff; }
+      .pill.called  { background: #14382c; color: var(--accent); }
+      .pill.failed  { background: #4a2230; color: var(--error); }
+      .call-icon.watch { background: linear-gradient(135deg, #00b2ff 0%, #0077ff 100%); color: #fff; }
+      .call-icon.view  { background: #223056; color: var(--text); border: 1px solid rgba(255,255,255,0.15); }
+
+      /* ── Modal overlay ── */
+      .overlay {
+        position: fixed; inset: 0; background: rgba(6,10,22,0.72);
+        display: none; align-items: center; justify-content: center; z-index: 50;
+        padding: 20px; backdrop-filter: blur(2px);
+      }
+      .overlay.open { display: flex; }
+      .modal {
+        width: min(720px, 96vw); max-height: 90vh; overflow-y: auto;
+        background: #121a30; border: 1px solid rgba(255,255,255,0.1);
+        border-radius: 18px; padding: 26px; box-shadow: 0 30px 80px rgba(0,0,0,0.5);
+      }
+      .modal-close {
+        float: right; cursor: pointer; color: var(--muted); font-size: 22px;
+        line-height: 1; border: none; background: none;
+      }
+      .watch-avatar {
+        width: 84px; height: 84px; border-radius: 50%; margin: 6px auto 14px;
+        background: radial-gradient(circle at 50% 40%, #1d6fa5, #0e2740);
+        display: flex; align-items: center; justify-content: center; font-size: 40px;
+      }
+      .watch-center { text-align: center; }
+      .watch-timer { font-size: 42px; font-weight: 700; letter-spacing: 2px; margin: 8px 0; font-variant-numeric: tabular-nums; }
+      .watch-state { font-weight: 600; }
+      .watch-state.live { color: var(--accent-2); }
+      .watch-state.done { color: var(--accent); }
+      .watch-state.fail { color: var(--error); }
+      .watch-line { background: rgba(255,255,255,0.05); border-radius: 10px; padding: 10px 14px; color: var(--muted); margin-top: 12px; font-size: 14px; }
+
+      /* ── Disposition view ── */
+      .disp-head { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+      .disp-badges { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0 16px; }
+      .badge { padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+      .badge.ai   { background: #1c2b52; color: #8fb4ff; }
+      .badge.ok   { background: #14382c; color: var(--accent); }
+      .disp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0; border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; overflow: hidden; }
+      .disp-row { display: flex; justify-content: space-between; gap: 12px; padding: 11px 14px; border-bottom: 1px solid rgba(255,255,255,0.06); font-size: 14px; }
+      .disp-row:nth-child(odd) { background: rgba(255,255,255,0.02); }
+      .disp-row .k { color: var(--muted); }
+      .disp-row .v { font-weight: 600; text-align: right; }
+      .disp-row .v.muted { color: #6f86a6; font-weight: 400; }
+      .disp-summary { margin-top: 16px; background: #101a33; border-left: 3px solid var(--accent-2); border-radius: 8px; padding: 14px 16px; font-size: 14px; line-height: 1.5; }
+      .disp-note { margin-top: 12px; color: #6f86a6; font-size: 12px; }
+      .spinner { border: 3px solid rgba(255,255,255,0.15); border-top-color: var(--accent); border-radius: 50%; width: 34px; height: 34px; animation: spin 0.8s linear infinite; margin: 24px auto; }
+      @keyframes spin { to { transform: rotate(360deg); } }
+      .check-yes { color: var(--accent); font-weight: 700; }
+      .check-no  { color: var(--muted); }
+      .call-icon {
+        border: none; border-radius: 10px; padding: 8px 12px; cursor: pointer;
+        background: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%);
+        color: #0b1424; font-weight: 700;
+      }
+      .call-icon:disabled { opacity: 0.5; cursor: not-allowed; }
+
+      .title {
+        font-size: 28px;
+        font-weight: 700;
+        margin: 0 0 6px;
+      }
+
+      .subtitle {
+        margin: 0 0 22px;
+        color: var(--muted);
+        font-size: 15px;
+      }
+
+      .row {
+        display: grid;
+        grid-template-columns: 180px 1fr 64px;
+        gap: 12px;
+        align-items: center;
+      }
+
+      .grid1 { display: grid; grid-template-columns: 1fr; gap: 12px; }
+      .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+      .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+
+      label {
+        font-size: 13px;
+        color: var(--muted);
+        margin-bottom: 6px;
+        display: inline-block;
+      }
+
+      select,
+      input {
+        width: 100%;
+        padding: 12px 14px;
+        border-radius: 12px;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        background: #0f1730;
+        color: var(--text);
+        font-size: 15px;
+        outline: none;
+      }
+
+      input::placeholder { color: #6f86a6; }
+
+      .call-btn {
+        height: 48px;
+        border-radius: 12px;
+        border: none;
+        background: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%);
+        color: #0b1424;
+        font-weight: 700;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        transition: transform 120ms ease, box-shadow 120ms ease;
+        box-shadow: 0 10px 25px rgba(0, 178, 255, 0.25);
+      }
+
+      .call-btn:hover { transform: translateY(-1px); }
+      .call-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+      .status {
+        margin-top: 18px;
+        padding: 12px 14px;
+        border-radius: 12px;
+        background: rgba(255, 255, 255, 0.05);
+        font-size: 14px;
+        color: var(--muted);
+      }
+
+      .status.ok { color: var(--accent); }
+      .status.err { color: var(--error); }
+
+      @media (max-width: 640px) {
+        .row, .grid2, .grid3 { grid-template-columns: 1fr; }
+        .call-btn { width: 100%; }
+      }
+    </style>
+  </head>
+  <body>
+   <div class="wrap">
+    <!-- ── Top bar: logged-in store + logout ── -->
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+      <span id="whoami" style="font-size:14px;color:var(--muted)"></span>
+      <a href="/logout" style="font-size:14px;color:#4f46e5;text-decoration:none">Log out ↦</a>
+    </div>
+
+    <!-- ── Abandoned Checkouts (Shopify feed) ── -->
+    <div class="card">
+      <h1 class="title">Abandoned Checkouts</h1>
+      <p class="subtitle">Pick a store, fetch its abandoned carts, then call any customer with one tap.</p>
+
+      <!-- ── Store selector ── -->
+      <div class="toolbar" style="align-items:center">
+        <label for="storeSelect" style="font-size:14px;font-weight:600;color:var(--muted)">Store:</label>
+        <select id="storeSelect"
+                style="padding:9px 12px;border-radius:8px;border:1px solid #334155;
+                       background:#0b1220;color:#e2e8f0;font-size:14px;min-width:220px">
+          <option value="">All stores</option>
+        </select>
+      </div>
+
+      <div class="toolbar">
+        <button id="fetchBtn" class="btn">⟳ Fetch selected store</button>
+        <button id="reloadBtn" class="btn secondary">Reload Table</button>
+        <span id="feedStatus" style="color:var(--muted);font-size:14px"></span>
+      </div>
+
+      <div class="tbl-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th><th>Name</th><th>Phone</th><th>Product</th>
+              <th>Amount</th><th>Status</th><th>Checked</th><th>Call</th>
+            </tr>
+          </thead>
+          <tbody id="tblBody">
+            <tr><td colspan="8" style="text-align:center;color:var(--muted)">No data yet — click “Fetch from Shopify”.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ── Confirmed Orders ── -->
+    <div class="card">
+      <h1 class="title">Confirmed Orders</h1>
+      <p class="subtitle">Orders booked by the AI during calls (payment: Cash on Delivery).</p>
+      <div class="toolbar">
+        <button id="reloadOrdersBtn" class="btn secondary">Reload Orders</button>
+        <span id="ordersStatus" style="color:var(--muted);font-size:14px"></span>
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Order Ref</th><th>Customer</th><th>Phone</th><th>Amount</th>
+              <th>Payment</th><th>Delivery Address</th><th>Status</th><th>Time</th>
+            </tr>
+          </thead>
+          <tbody id="ordersBody">
+            <tr><td colspan="8" style="text-align:center;color:var(--muted)">No orders yet.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ── Manual single call ── -->
+    <div class="card">
+      <h1 class="title">Call Launcher</h1>
+      <p class="subtitle">Enter customer details, choose the call type, and tap call.</p>
+
+      <div class="row">
+        <div>
+          <label for="country">Country Code</label>
+          <select id="country">
+            <option value="+1">USA (+1)</option>
+            <option value="+44">UK (+44)</option>
+            <option value="+61">Australia (+61)</option>
+            <option value="+91" selected>India (+91)</option>
+            <option value="+971">UAE (+971)</option>
+          </select>
+        </div>
+        <div>
+          <label for="phone">Phone Number</label>
+          <input id="phone" type="tel" placeholder="7011307336" />
+        </div>
+        <div>
+          <label>&nbsp;</label>
+          <button id="callBtn" class="call-btn" title="Make Call">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M21 16.5a1 1 0 0 0-.76-.97l-4.2-1.05a1 1 0 0 0-.96.27l-1.62 1.62a16.1 16.1 0 0 1-6.2-6.2l1.62-1.62a1 1 0 0 0 .27-.96l-1.05-4.2A1 1 0 0 0 7.5 2H4.5A1.5 1.5 0 0 0 3 3.5C3 12.6 10.4 20 19.5 20A1.5 1.5 0 0 0 21 18.5v-2z" fill="#0b1424" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="grid2" style="margin-top:16px">
+        <div>
+          <label for="name">Customer Name</label>
+          <input id="name" type="text" placeholder="Rahul Sharma" />
+        </div>
+        <div>
+          <label for="tag">Call Type</label>
+          <select id="tag">
+            <option value="abandoned_cart" selected>Abandoned Cart</option>
+            <option value="reorder">Reorder</option>
+            <option value="win_back">Win Back</option>
+            <option value="custom">Custom</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid3" style="margin-top:16px">
+        <div>
+          <label for="product">Product Name</label>
+          <input id="product" type="text" placeholder="Vitamin D3" />
+        </div>
+        <div>
+          <label for="price">Price (Rs.)</label>
+          <input id="price" type="number" min="0" step="0.01" placeholder="299" />
+        </div>
+        <div>
+          <label for="qty">Quantity</label>
+          <input id="qty" type="number" min="1" step="1" placeholder="1" />
+        </div>
+      </div>
+
+      <div class="grid1" id="customWrap" style="margin-top:16px; display:none">
+        <div>
+          <label for="customPrompt">Custom Instructions (used when Call Type = Custom)</label>
+          <input id="customPrompt" type="text" placeholder="e.g. Remind about the health checkup camp on Sunday" />
+        </div>
+      </div>
+
+      <div id="status" class="status">Ready to place a call.</div>
+    </div>
+   </div>
+
+    <!-- ── Watch (live call) modal ── -->
+    <div class="overlay" id="watchOverlay">
+      <div class="modal watch-center">
+        <button class="modal-close" onclick="closeModal('watchOverlay')">&times;</button>
+        <div class="watch-avatar">🤖</div>
+        <div style="color:var(--accent-2);font-weight:700">AI Agent — Auto Follow-Up Call</div>
+        <h2 style="margin:4px 0" id="watchName">Customer</h2>
+        <div style="color:var(--muted);font-size:13px" id="watchSub">Outbound via virtual number · Recording active</div>
+        <div class="watch-timer" id="watchTimer">00:00</div>
+        <div class="watch-state live" id="watchState">● Connecting…</div>
+        <div class="watch-line" id="watchLine">Placing the call…</div>
+        <div style="margin-top:18px">
+          <button class="btn" id="watchViewBtn" style="display:none" onclick="watchToDisposition()">✓ View Disposition After Call</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Disposition (View) modal ── -->
+    <div class="overlay" id="dispOverlay">
+      <div class="modal">
+        <button class="modal-close" onclick="closeModal('dispOverlay')">&times;</button>
+        <div class="disp-head"><span style="font-size:22px">🤖</span>
+          <h2 style="margin:0" id="dispTitle">Call Disposition</h2></div>
+        <div style="color:var(--muted);font-size:13px" id="dispSub"></div>
+        <div class="disp-badges">
+          <span class="badge ai">🤖 AI Generated</span>
+          <span class="badge ok" id="dispConn">✓ Analyzed from transcript</span>
+        </div>
+        <div id="dispBody"><div class="spinner"></div>
+          <div style="text-align:center;color:var(--muted)">Analyzing transcript &amp; generating disposition…</div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      // Always use relative URLs. The page is served by the app itself — whether
+      // via http://localhost:5050 or the public ngrok URL — so the API is always
+      // same-origin. (This also avoids CORS + https→http mixed-content issues.)
+      const API_BASE = "";
+
+      // ===== Logged-in store banner =====
+      async function loadWhoami() {
+        try {
+          const res = await fetch(`${API_BASE}/api/whoami`);
+          if (!res.ok) return;
+          const w = await res.json();
+          const el = document.getElementById("whoami");
+          if (el) el.textContent = w.scoped
+            ? `🏪 ${w.store_name || w.store_id} (store #${w.store_id})`
+            : `🔑 ${w.username || "admin"} · all stores`;
+        } catch (_) {}
+      }
+      loadWhoami();
+
+      // ===== Abandoned Checkouts table =====
+      const fetchBtn = document.getElementById("fetchBtn");
+      const reloadBtn = document.getElementById("reloadBtn");
+      const feedStatus = document.getElementById("feedStatus");
+      const tblBody = document.getElementById("tblBody");
+
+      function esc(s) {
+        return String(s == null ? "" : s).replace(/[&<>"']/g, (c) =>
+          ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+      }
+
+      // ===== Store selector =====
+      const storeSelect = document.getElementById("storeSelect");
+      function selectedStore() { return storeSelect ? storeSelect.value : ""; }
+
+      async function loadStores() {
+        try {
+          const res = await fetch(`${API_BASE}/api/stores`);
+          if (!res.ok) return;
+          const data = await res.json();
+          const stores = data.stores || [];
+          storeSelect.innerHTML =
+            '<option value="">All stores</option>' +
+            stores.map(s =>
+              `<option value="${esc(s.store_id)}">${esc(s.store_name || s.store_id)} (#${esc(s.store_id)})</option>`
+            ).join("");
+        } catch (_) {}
+      }
+      if (storeSelect) storeSelect.addEventListener("change", loadCustomers);
+
+      async function loadCustomers() {
+        try {
+          const q = selectedStore() ? `?store_id=${encodeURIComponent(selectedStore())}` : "";
+          const res = await fetch(`${API_BASE}/api/abandoned/customers${q}`);
+          if (!res.ok) {
+            let detail = "";
+            try { detail = (await res.json()).detail || ""; } catch (e) {}
+            if (res.status === 503) {
+              feedStatus.textContent =
+                "Database unavailable (HTTP 503): " + (detail || "PostgreSQL not reachable. Check DB settings on the server.");
+            } else {
+              feedStatus.textContent = `API error HTTP ${res.status}: ${detail}`;
+            }
+            return;
+          }
+          const data = await res.json();
+          renderTable(data.customers || []);
+          feedStatus.textContent = `${data.total} customer(s) in database.`;
+        } catch (err) {
+          console.error("loadCustomers failed:", err);
+          feedStatus.textContent =
+            "Could not reach the API (network error). Is the server running and reachable?";
+        }
+      }
+
+      function renderTable(rows) {
+        if (!rows.length) {
+          tblBody.innerHTML =
+            '<tr><td colspan="8" style="text-align:center;color:var(--muted)">No customers yet — click “Fetch from Shopify”.</td></tr>';
+          return;
+        }
+        tblBody.innerHTML = rows.map((r) => {
+          const st = r.call_status || "pending";
+          const checked = r.checked
+            ? '<span class="check-yes">✓ Yes</span>'
+            : '<span class="check-no">—</span>';
+          const name = `${r.first_name || ""} ${r.last_name || ""}`.trim() || "Customer";
+          const amount = r.total_price != null ? `${r.currency || ""} ${r.total_price}` : "";
+
+          // Calls are keyed by the globally-unique caller_id (feed_id repeats across stores).
+          const cid = r.caller_id;
+          // Action button depends on call status:
+          //  queued / calling → Watch (live)   |   called → View (disposition)   |   else → Call
+          let action;
+          if (st === "queued" || st === "calling") {
+            action = `<button class="call-icon watch" onclick="openWatch(${cid})">👁 Watch</button>`;
+          } else if (st === "called") {
+            action = `<button class="call-icon view" onclick="openDisposition(${cid})">📋 View</button>`;
+          } else {
+            action = `<button class="call-icon" onclick="callCustomer(${cid})" title="Call ${esc(name)}">📞 Call</button>`;
+          }
+          return `<tr id="row-${cid}">
+            <td>${cid}</td>
+            <td>${esc(name)}</td>
+            <td>${esc(r.phone)}</td>
+            <td>${esc((r.product_title || "").slice(0, 34))}</td>
+            <td>${esc(amount)}</td>
+            <td><span class="pill ${st}" id="st-${cid}">${st}</span></td>
+            <td id="chk-${cid}">${checked}</td>
+            <td>${action}</td>
+          </tr>`;
+        }).join("");
+      }
+
+      async function callCustomer(feedId) {
+        const btn = document.querySelector(`#row-${feedId} .call-icon`);
+        const pill = document.getElementById(`st-${feedId}`);
+        if (btn) btn.disabled = true;
+        try {
+          const res = await fetch(`${API_BASE}/api/abandoned/call/${feedId}`, { method: "POST" });
+          const data = await res.json();
+          if (res.ok) {
+            if (pill) { pill.textContent = "queued"; pill.className = "pill queued"; }
+            feedStatus.textContent = `Call queued for ${data.name} (${data.phone}).`;
+            openWatch(feedId);   // open the live Watch modal right away
+          } else {
+            feedStatus.textContent = data.detail || "Call failed.";
+            if (btn) btn.disabled = false;
+          }
+        } catch (err) {
+          feedStatus.textContent = "Call request failed. Is the server running?";
+          if (btn) btn.disabled = false;
+        }
+      }
+
+      // ===== Watch (live call) =====
+      let watchTimerId = null, watchPollId = null, watchStart = 0, watchFeedId = null;
+
+      function closeModal(id) {
+        document.getElementById(id).classList.remove("open");
+        if (id === "watchOverlay") {
+          clearInterval(watchTimerId); clearInterval(watchPollId);
+          watchTimerId = watchPollId = null;
+        }
+      }
+
+      function fmtTimer(sec) {
+        const m = String(Math.floor(sec / 60)).padStart(2, "0");
+        const s = String(sec % 60).padStart(2, "0");
+        return `${m}:${s}`;
+      }
+
+      async function openWatch(feedId) {
+        watchFeedId = feedId;
+        document.getElementById("watchOverlay").classList.add("open");
+        document.getElementById("watchViewBtn").style.display = "none";
+        document.getElementById("watchTimer").textContent = "00:00";
+        setWatchState("live", "● Connecting…", "Placing the call…");
+        watchStart = Date.now();
+        clearInterval(watchTimerId); clearInterval(watchPollId);
+        watchTimerId = setInterval(() => {
+          document.getElementById("watchTimer").textContent =
+            fmtTimer(Math.floor((Date.now() - watchStart) / 1000));
+        }, 1000);
+        pollWatch();  // immediate
+        watchPollId = setInterval(pollWatch, 3000);
+      }
+
+      function setWatchState(cls, text, line) {
+        const s = document.getElementById("watchState");
+        s.className = "watch-state " + cls;
+        s.textContent = text;
+        if (line != null) document.getElementById("watchLine").textContent = line;
+      }
+
+      function stopWatch() {
+        clearInterval(watchTimerId); clearInterval(watchPollId);
+        watchTimerId = watchPollId = null;
+      }
+
+      async function pollWatch() {
+        try {
+          const res = await fetch(`${API_BASE}/api/abandoned/${watchFeedId}/status`);
+          if (!res.ok) return;
+          const s = await res.json();
+          document.getElementById("watchName").textContent = s.name || "Customer";
+          const elapsed = Math.floor((Date.now() - watchStart) / 1000);
+
+          if (s.call_status === "calling") {
+            // Media stream connected → the customer picked up
+            setWatchState("live", "● Connected — AI speaking", "The AI agent is talking to the customer…");
+          } else if (s.call_status === "called" || s.checked) {
+            setWatchState("done", "✓ Call Complete — Processing", "Call finished. Disposition is being prepared.");
+            document.getElementById("watchViewBtn").style.display = "inline-flex";
+            stopWatch(); loadCustomers();
+          } else if (s.call_status === "pending" || s.call_status === "failed") {
+            // Reverted by the status callback → customer did NOT pick up
+            setWatchState("fail", "✗ Not Connected", "Customer did not pick up. The row is back to “pending” — you can call again.");
+            stopWatch(); loadCustomers();
+          } else if (elapsed > 90) {
+            // Safety net: no status update after ~90s (ring timeout is ~60s)
+            setWatchState("fail", "✗ No Response", "The call did not connect. Please try again.");
+            stopWatch(); loadCustomers();
+          } else {
+            setWatchState("live", "● Ringing…", "Dialing the customer…");
+          }
+        } catch (e) { /* keep polling */ }
+      }
+
+      function watchToDisposition() {
+        closeModal("watchOverlay");
+        openDisposition(watchFeedId);
+      }
+
+      // ===== View (disposition) =====
+      let _dispFeedId = null;
+      const FIELD_LABELS = {
+        call_outcome: "Call Outcome", identity_confirmed: "Identity Confirmed",
+        interested: "Interested in Purchase", products_discussed: "Products Discussed",
+        customer_said: "What Customer Said / Asked",
+        main_concern: "Main Concern / Objection", offer_or_discount: "Offer / Discount",
+        customer_sentiment: "Customer Sentiment", language: "Language",
+        resolution: "Resolution", next_followup: "Next Follow-up",
+      };
+
+      async function openDisposition(feedId, regenerate) {
+        _dispFeedId = feedId;
+        const ov = document.getElementById("dispOverlay");
+        ov.classList.add("open");
+        document.getElementById("dispBody").innerHTML =
+          '<div class="spinner"></div><div style="text-align:center;color:var(--muted)">Analyzing transcript &amp; generating disposition…</div>';
+        try {
+          const url = `${API_BASE}/api/abandoned/${feedId}/disposition` + (regenerate ? "?regenerate=true" : "");
+          const res = await fetch(url);
+          if (!res.ok) {
+            let d = ""; try { d = (await res.json()).detail || ""; } catch (e) {}
+            document.getElementById("dispBody").innerHTML =
+              `<div style="color:var(--error);text-align:center">Could not load disposition. ${d}</div>`;
+            return;
+          }
+          const data = await res.json();
+          renderDisposition(data);
+        } catch (e) {
+          document.getElementById("dispBody").innerHTML =
+            '<div style="color:var(--error);text-align:center">Network error loading disposition.</div>';
+        }
+      }
+
+      // Long free-text fields render full-width (stacked) instead of right-aligned.
+      const LONG_FIELDS = ["customer_said", "main_concern", "resolution", "products_discussed"];
+
+      function renderDisposition(data) {
+        const d = data.disposition || {};
+        const m = data.meta || {};
+        document.getElementById("dispTitle").textContent = "Disposition — " + (m.name || "Customer");
+        document.getElementById("dispSub").textContent =
+          `${m.phone || ""} · ${m.product || ""} · ${m.amount || ""}`;
+
+        const rows = Object.keys(FIELD_LABELS).map((k) => {
+          const v = d[k] || "Not discussed";
+          const muted = /not discussed/i.test(v) ? "muted" : "";
+          if (LONG_FIELDS.includes(k)) {
+            return `<div class="disp-row" style="flex-direction:column;align-items:flex-start;gap:4px">
+              <span class="k">${FIELD_LABELS[k]}</span>
+              <span class="v ${muted}" style="text-align:left;font-weight:500">${esc(v)}</span></div>`;
+          }
+          return `<div class="disp-row"><span class="k">${FIELD_LABELS[k]}</span><span class="v ${muted}">${esc(v)}</span></div>`;
+        }).join("");
+
+        document.getElementById("dispBody").innerHTML = `
+          <div class="disp-grid">${rows}</div>
+          <div class="disp-summary"><strong>🧠 Call Summary:</strong> ${esc(d.summary || "No summary available.")}</div>
+          <div class="disp-note">🔒 Auto-generated from the call transcript · Read-only · No fields invented (unknown → “Not discussed”).
+            &nbsp;·&nbsp;<a href="#" style="color:var(--accent-2)" onclick="regenDisposition(event)">↻ Regenerate</a></div>
+        `;
+      }
+
+      function regenDisposition(ev) {
+        ev.preventDefault();
+        if (_dispFeedId != null) openDisposition(_dispFeedId, true);
+      }
+
+      fetchBtn.addEventListener("click", async () => {
+        fetchBtn.disabled = true;
+        const store = selectedStore();
+        feedStatus.textContent = store ? "Fetching carts for selected store..." : "Syncing all stores...";
+        try {
+          const q = store ? `?store_id=${encodeURIComponent(store)}` : "";
+          const res = await fetch(`${API_BASE}/api/abandoned/fetch${q}`, { method: "POST" });
+          const data = await res.json();
+          if (res.ok) {
+            if (store) {
+              feedStatus.textContent =
+                `Stored ${data.stored ?? 0} cart(s) (${data.with_phone ?? 0} with phone) for ${data.store_name || store}.`;
+            } else {
+              feedStatus.textContent = `Synced ${data.stores ?? 0} store(s), ${data.total_carts ?? 0} cart(s) total.`;
+            }
+            await loadCustomers();
+          } else {
+            feedStatus.textContent = data.detail || "Fetch failed.";
+          }
+        } catch (err) {
+          feedStatus.textContent = "Fetch request failed. Is the server running?";
+        } finally {
+          fetchBtn.disabled = false;
+        }
+      });
+
+      reloadBtn.addEventListener("click", loadCustomers);
+      // Auto-load the store list + table, then refresh table every 8s so 'Checked' updates after calls finish
+      loadStores();
+      loadCustomers();
+      setInterval(loadCustomers, 8000);
+
+      // ===== Confirmed Orders =====
+      const ordersBody = document.getElementById("ordersBody");
+      const ordersStatus = document.getElementById("ordersStatus");
+      document.getElementById("reloadOrdersBtn").addEventListener("click", loadOrders);
+
+      async function loadOrders() {
+        try {
+          const res = await fetch(`${API_BASE}/api/orders`);
+          if (!res.ok) { ordersStatus.textContent = "Orders unavailable (HTTP " + res.status + ")"; return; }
+          const data = await res.json();
+          renderOrders(data.orders || []);
+          ordersStatus.textContent = `${data.total} order(s) confirmed.`;
+        } catch (e) {
+          ordersStatus.textContent = "Could not load orders.";
+        }
+      }
+
+      function renderOrders(rows) {
+        if (!rows.length) {
+          ordersBody.innerHTML =
+            '<tr><td colspan="8" style="text-align:center;color:var(--muted)">No orders yet.</td></tr>';
+          return;
+        }
+        ordersBody.innerHTML = rows.map((o) => {
+          const amt = o.total_price != null ? `${o.currency || ""} ${o.total_price}` : "";
+          const t = o.created_at ? String(o.created_at).replace("T", " ").slice(0, 16) : "";
+          const st = o.status || "confirmed";
+          return `<tr>
+            <td>${esc(o.order_ref)}</td>
+            <td>${esc(o.customer_name)}</td>
+            <td>${esc(o.phone)}</td>
+            <td>${esc(amt)}</td>
+            <td>${esc(o.payment_mode)}</td>
+            <td>${esc((o.delivery_address || "").slice(0, 40))}</td>
+            <td><span class="pill ${st === "confirmed" ? "called" : "failed"}">${esc(st)}</span></td>
+            <td>${esc(t)}</td>
+          </tr>`;
+        }).join("");
+      }
+
+      loadOrders();
+      setInterval(loadOrders, 8000);
+
+      const country = document.getElementById("country");
+      const phone = document.getElementById("phone");
+      const name = document.getElementById("name");
+      const tag = document.getElementById("tag");
+      const product = document.getElementById("product");
+      const price = document.getElementById("price");
+      const qty = document.getElementById("qty");
+      const customPrompt = document.getElementById("customPrompt");
+      const customWrap = document.getElementById("customWrap");
+      const callBtn = document.getElementById("callBtn");
+      const status = document.getElementById("status");
+
+      // Show the custom-instructions field only when Call Type = Custom
+      tag.addEventListener("change", () => {
+        customWrap.style.display = tag.value === "custom" ? "grid" : "none";
+      });
+
+      function setStatus(message, type) {
+        status.textContent = message;
+        status.classList.remove("ok", "err");
+        if (type) status.classList.add(type);
+      }
+
+      function normalizeNumber(code, number) {
+        const cleaned = number.replace(/[^0-9]/g, "");
+        return code + cleaned;
+      }
+
+      callBtn.addEventListener("click", async () => {
+        const code = country.value;
+        const number = phone.value.trim();
+
+        if (!number) {
+          setStatus("Please enter a phone number.", "err");
+          return;
+        }
+
+        const fullNumber = normalizeNumber(code, number);
+
+        // Build a product_details entry only if a product name was provided
+        const productDetails = [];
+        if (product.value.trim()) {
+          const p = { product_name: product.value.trim() };
+          if (price.value) p.price = parseFloat(price.value);
+          if (qty.value) p.quantity = parseInt(qty.value, 10);
+          productDetails.push(p);
+        }
+
+        const customer = {
+          name: name.value.trim() || "Customer",
+          phone: fullNumber,
+          tag: tag.value,
+          product_details: productDetails,
+        };
+        if (tag.value === "custom" && customPrompt.value.trim()) {
+          customer.custom_prompt = customPrompt.value.trim();
+        }
+
+        setStatus(`Calling ${customer.name} (${fullNumber}) — ${tag.value}...`);
+        callBtn.disabled = true;
+
+        try {
+          const res = await fetch(`${API_BASE}/api/trigger-calls`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ customers: [customer] }),
+          });
+          const data = await res.json();
+          if (res.ok) {
+            const job = (data.customers && data.customers[0]) || {};
+            setStatus(`Call queued for ${customer.name} — type: ${customer.tag}. Job: ${job.job_id || "n/a"}`, "ok");
+          } else {
+            setStatus(data.detail || data.message || "Call failed.", "err");
+          }
+        } catch (err) {
+          setStatus("Request failed. Is the server running on port 5050?", "err");
+        } finally {
+          callBtn.disabled = false;
+        }
+      });
+    </script>
+  </body>
+</html>

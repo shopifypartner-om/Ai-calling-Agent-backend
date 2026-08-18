@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Login — AI Calling Agent</title>
+  <style>
+    :root { --bg:#0f172a; --card:#fff; --pri:#4f46e5; --pri2:#4338ca;
+            --txt:#1e293b; --muted:#64748b; --err:#dc2626; --line:#e2e8f0; }
+    * { box-sizing: border-box; }
+    body { margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center;
+           font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+           background: linear-gradient(135deg,#1e1b4b 0%,#0f172a 100%); padding:20px; }
+    .card { width:100%; max-width:400px; background:var(--card); border-radius:14px;
+            box-shadow:0 20px 50px rgba(0,0,0,.35); padding:36px 32px; }
+    .brand { text-align:center; margin-bottom:6px; }
+    .brand h1 { margin:0; font-size:20px; color:var(--txt); }
+    .brand p { margin:6px 0 26px; font-size:13px; color:var(--muted); text-align:center; }
+    label { display:block; font-size:13px; font-weight:600; color:var(--txt); margin:14px 0 6px; }
+    input { width:100%; padding:11px 13px; border:1px solid var(--line); border-radius:8px;
+            font-size:14px; outline:none; transition:border-color .15s; }
+    input:focus { border-color:var(--pri); box-shadow:0 0 0 3px rgba(79,70,229,.12); }
+    button { width:100%; margin-top:22px; padding:12px; border:0; border-radius:8px;
+             background:var(--pri); color:#fff; font-size:15px; font-weight:600; cursor:pointer;
+             transition:background .15s; }
+    button:hover { background:var(--pri2); }
+    button:disabled { opacity:.6; cursor:not-allowed; }
+    .msg { margin-top:16px; padding:10px 12px; border-radius:8px; font-size:13px; display:none; }
+    .msg.err { display:block; background:#fef2f2; color:var(--err); border:1px solid #fecaca; }
+    .msg.ok  { display:block; background:#f0fdf4; color:#16a34a; border:1px solid #bbf7d0; }
+    .foot { margin-top:18px; text-align:center; font-size:13px; }
+    .foot a { color:var(--pri); text-decoration:none; }
+    .foot a:hover { text-decoration:underline; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="brand">
+      <h1>📞 AI Calling Agent</h1>
+      <p>Sign in to the admin dashboard</p>
+    </div>
+
+    <form id="loginForm" autocomplete="on">
+      <label for="username">Username</label>
+      <input id="username" name="username" type="text" placeholder="admin"
+             autocomplete="username" required autofocus>
+
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" placeholder="Your password"
+             autocomplete="current-password" required>
+
+      <button id="submitBtn" type="submit">Sign in</button>
+    </form>
+
+    <div id="msg" class="msg"></div>
+  </div>
+
+  <script>
+    const form = document.getElementById('loginForm');
+    const btn  = document.getElementById('submitBtn');
+    const msg  = document.getElementById('msg');
+
+    function show(text, kind) { msg.textContent = text; msg.className = 'msg ' + kind; }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const username = document.getElementById('username').value.trim();
+      const password = document.getElementById('password').value;
+      if (!username || !password) return;
+
+      btn.disabled = true; btn.textContent = 'Signing in…'; msg.className = 'msg';
+      try {
+        const r = await fetch('/api/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password })
+        });
+        const data = await r.json().catch(() => ({}));
+        if (r.ok) {
+          show('Welcome! Redirecting…', 'ok');
+          window.location.href = '/call-ui';
+        } else {
+          show(data.detail || 'Login failed. Check your credentials.', 'err');
+          btn.disabled = false; btn.textContent = 'Sign in';
+        }
+      } catch (err) {
+        show('Network error — is the server running?', 'err');
+        btn.disabled = false; btn.textContent = 'Sign in';
+      }
+    });
+  </script>
+</body>
+</html>

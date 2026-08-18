@@ -1,0 +1,43 @@
+# === Core Web Framework ===
+fastapi==0.115.0
+uvicorn==0.30.1
+websockets==13.1
+
+# === Twilio Voice and Media Streams ===
+twilio==9.0.1
+
+# === AI & NLP Integrations ===
+openai==1.50.2
+chromadb>=0.5.0
+assemblyai==0.35.0
+
+# === PDF and File Handling ===
+PyPDF2==3.0.1
+pydantic>=2.0.0
+
+# === Utilities & Environment ===
+python-dotenv==1.0.1
+requests==2.32.3
+
+# === Async / Performance ===
+aiofiles==24.1.0
+httpx==0.27.2
+
+# === Scheduler (Shopify auto-sync + auto-trigger) ===
+apscheduler==3.10.4
+
+# === PostgreSQL (abandoned-checkout feed storage) ===
+psycopg[binary]>=3.2
+
+# === Form Parsing ===
+python-multipart==0.0.9
+
+# === Logging & Debugging ===
+rich==13.8.0
+
+# === Optional: Testing Support ===
+pytest==8.3.3
+
+# === Optional: Development Tools ===
+black==24.8.0
+
